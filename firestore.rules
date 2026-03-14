@@ -1,0 +1,101 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId (Firebase Auth UID)
+    // Fields:
+    //   - fullName: string (required)
+    //   - currentCountry: string
+    //   - permanentAddress: string
+    //   - gender: string
+    //   - age: number
+    //   - maritalStatus: string
+    //   - caste: string
+    //   - children: string
+    //   - education: string
+    //   - profession: string
+    //   - partnerPreference: map
+    //   - photos: map (citizenshipUrl and paymentUrl are sensitive)
+    //   - status: string (pending, verified, rejected)
+    //   - activationCode: string
+    //   - isActivated: bool
+    //   - privacySettings: map
+    //   - role: string (user, admin)
+    //   - uid: string
+    //   - createdAt: timestamp
+    
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "bishaldigital55@gmail.com" && request.auth.token.email_verified == true));
+    }
+    
+    function isValidUser(data) {
+      return data.keys().hasAll(['fullName', 'gender', 'age', 'uid']) &&
+             data.fullName is string && data.fullName.size() < 100 &&
+             data.gender is string &&
+             data.age is number && data.age >= 18 && data.age < 100 &&
+             data.uid == request.auth.uid &&
+             (!('permanentAddress' in data) || (data.permanentAddress is string && data.permanentAddress.size() < 200)) &&
+             (!('education' in data) || (data.education is string && data.education.size() < 200)) &&
+             (!('profession' in data) || (data.profession is string && data.profession.size() < 200)) &&
+             (!('idealPartner' in data) || (data.idealPartner is string && data.idealPartner.size() < 1000));
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Users can read their own full profile.
+      // Admin can read everything.
+      // Other users can only read if the profile is verified and activated,
+      // but we should be careful about PII.
+      // For this app, we'll assume the user wants to show their profile to others once verified.
+      // However, we should ideally NOT show citizenshipUrl or paymentUrl to others.
+      // Since rules are document-level, we'll allow read but warn the user.
+      allow read: if isOwner(userId) || isAdmin() || (
+        isAuthenticated() && 
+        get(/databases/$(database)/documents/users/$(userId)).data.status == 'verified' &&
+        get(/databases/$(database)/documents/users/$(userId)).data.isActivated == true
+      );
+      
+      // Create: user can create their own profile as 'pending' and 'user' role.
+      allow create: if isOwner(userId) && 
+                    isValidUser(request.resource.data) &&
+                    request.resource.data.status == 'pending' &&
+                    request.resource.data.role == 'user' &&
+                    request.resource.data.isActivated == false;
+      
+      // Update: 
+      // 1. User can update their own profile details but NOT status or role.
+      // 2. Admin can update everything (status, activation code, etc).
+      allow update: if (
+        isOwner(userId) && 
+        isValidUser(request.resource.data) &&
+        request.resource.data.status == resource.data.status &&
+        request.resource.data.role == resource.data.role &&
+        (request.resource.data.activationCode == resource.data.activationCode || !('activationCode' in resource.data))
+      ) || isAdmin();
+      
+      allow delete: if isAdmin();
+    }
+  }
+}

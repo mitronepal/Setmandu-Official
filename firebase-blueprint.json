@@ -1,0 +1,59 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Matchmaking user profile and registration data",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "description": "Full name of the user" },
+        "currentCountry": { "type": "string", "description": "Current country of residence" },
+        "permanentAddress": { "type": "string", "description": "Permanent address in Nepal" },
+        "gender": { "type": "string", "description": "Gender" },
+        "age": { "type": "integer", "description": "Age" },
+        "maritalStatus": { "type": "string", "description": "Marital status" },
+        "caste": { "type": "string", "description": "Caste or ethnicity" },
+        "children": { "type": "string", "description": "Number of children" },
+        "education": { "type": "string", "description": "Educational qualification" },
+        "profession": { "type": "string", "description": "Current profession" },
+        "partnerPreference": {
+          "type": "object",
+          "properties": {
+            "preferredAge": { "type": "string" },
+            "preferredCaste": { "type": "string" },
+            "preferredCountry": { "type": "string" },
+            "idealPartner": { "type": "string" }
+          }
+        },
+        "photos": {
+          "type": "object",
+          "properties": {
+            "profileUrl": { "type": "string" },
+            "citizenshipUrl": { "type": "string" },
+            "paymentUrl": { "type": "string" }
+          }
+        },
+        "status": { "type": "string", "enum": ["pending", "verified", "rejected"] },
+        "activationCode": { "type": "string" },
+        "isActivated": { "type": "boolean" },
+        "privacySettings": {
+          "type": "object",
+          "properties": {
+            "showPhoto": { "type": "boolean" },
+            "showDetails": { "type": "boolean" },
+            "showPreferences": { "type": "boolean" }
+          }
+        },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "uid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "gender", "age", "uid"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    }
+  }
+}
